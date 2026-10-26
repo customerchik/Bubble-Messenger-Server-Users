@@ -15,8 +15,8 @@ const (
 	splitSep          = "/"
 )
 
-func (s *RedisStorage) SetSession(ctx context.Context, device, key string, id int) error {
-	err := s.rdb.Set(ctx, prefixForSession+device, fmt.Sprintf("%v%v%v", key, splitSep, id), timeToSaveSession).Err()
+func (s *RedisStorage) SetSession(ctx context.Context, sessionID, key string, id int) error {
+	err := s.rdb.Set(ctx, prefixForSession+sessionID, fmt.Sprintf("%v%v%v", key, splitSep, id), timeToSaveSession).Err()
 	return err
 }
 

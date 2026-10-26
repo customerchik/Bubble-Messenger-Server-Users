@@ -11,6 +11,8 @@ import (
 	"users/internal/crypto/ecdh"
 
 	pb "users/proto"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -110,46 +112,46 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 }
 
 func (s *UsersService) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
-	s.activeUsers.Lock()
-	defer s.activeUsers.Unlock()
-	info, ok := s.activeUsers.reg[req.Device]
-	if !ok {
-		slog.WarnContext(ctx, "Register: device did not pass TLS", "device", req.Device)
-		return nil, errors.New("This request is not expected for you")
+	resp := &pb.RegisterResponse{}
+
+	if req.NeedDecryption {
+		s.activeUsers.Lock()
+		defer s.activeUsers.Unlock()
+		info, ok := s.activeUsers.reg[req.Device]
+		if !ok {
+			slog.WarnContext(ctx, "Register: device did not pass TLS", "device", req.Device)
+			return nil, errors.New("This request is not expected for you")
+		}
+
+		delete(s.activeUsers.reg, req.Device)
+
+		key := info.key
+
+		var err error
+		req.Login, err = crypto.StringDecrypt(req.Login, key)
+		if err != nil {
+			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
+			return nil, err
+		}
+
+		req.Password, err = crypto.StringDecrypt(req.Password, key)
+		if err != nil {
+			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
+			return nil, err
+		}
+
+		resp.Key = key
+
+		req.Name, err = crypto.StringDecrypt(req.Name, key)
+		if err != nil {
+			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
+			return nil, err
+		}
 	}
 
-	delete(s.activeUsers.reg, req.Device)
-
-	key := info.key
-
-	var err error
-	req.Login, err = crypto.StringDecrypt(req.Login, key)
-	if err != nil {
-		slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
-		return nil, err
-	}
-
-	req.Password, err = crypto.StringDecrypt(req.Password, key)
-	if err != nil {
-		slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
-		return nil, err
-	}
-
-	resp := &pb.RegisterResponse{
-		Key: key,
-	}
 	if len(req.Password) <= 9 {
 		return resp, errors.New("Пароль меньше 9 символов")
 	}
-	req.Name, err = crypto.StringDecrypt(req.Name, key)
-	if err != nil {
-		slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
-		return nil, err
-	}
-
-	// if err := s.cacheStorage.SetSession(ctx, req.Device, key); err != nil {
-	// 	return nil, err
-	// }
 
 	hashedPassword, err := crypto.HashString(req.Password, true)
 	if err != nil {
@@ -167,31 +169,46 @@ func (s *UsersService) Register(ctx context.Context, req *pb.RegisterRequest) (*
 }
 
 func (s *UsersService) Auth(ctx context.Context, req *pb.AuthRequest) (*pb.AuthResponse, error) {
-	s.activeUsers.Lock()
-	defer s.activeUsers.Unlock()
-	info, ok := s.activeUsers.auth[req.Device]
-	if !ok {
-		slog.WarnContext(ctx, "Auth: device did not pass TLS", "device", req.Device)
-		return nil, errors.New("This request is not expected for you")
+	resp := &pb.AuthResponse{}
+	key := ""
+
+	if req.NeedDecryption {
+		s.activeUsers.Lock()
+		defer s.activeUsers.Unlock()
+		info, ok := s.activeUsers.auth[req.Device]
+		if !ok {
+			slog.WarnContext(ctx, "Auth: device did not pass TLS", "device", req.Device)
+			return nil, errors.New("This request is not expected for you")
+		}
+
+		var err error
+		key = info.key
+		req.Login, err = crypto.StringDecrypt(req.Login, key)
+		if err != nil {
+			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
+			return nil, err
+		}
+		req.Password, err = crypto.StringDecrypt(req.Password, key)
+		if err != nil {
+			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
+			return nil, err
+		}
+
+		resp.Key = key
+
+		delete(s.activeUsers.auth, req.Device)
 	}
 
-	var err error
-	key := info.key
-	req.Login, err = crypto.StringDecrypt(req.Login, key)
-	if err != nil {
-		slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
-		return nil, err
-	}
-	req.Password, err = crypto.StringDecrypt(req.Password, key)
-	if err != nil {
-		slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
-		return nil, err
-	}
-
-	delete(s.activeUsers.auth, req.Device)
-
-	resp := &pb.AuthResponse{
-		Key: key,
+	sessionID := ""
+	if req.Device != "" {
+		sessionID = req.Device
+	} else {
+		uuid, err := uuid.NewRandom()
+		if err != nil {
+			slog.ErrorContext(ctx, "Auth: failed to generate UUID", "error", err)
+			return resp, err
+		}
+		sessionID = uuid.String()
 	}
 
 	currentPassword, err := s.SQLStorage.GetPassword(ctx, req.Login)
@@ -201,7 +218,7 @@ func (s *UsersService) Auth(ctx context.Context, req *pb.AuthRequest) (*pb.AuthR
 	}
 
 	if !crypto.VerifyPassword(currentPassword, req.Password) {
-		slog.WarnContext(ctx, "User input incorrect password", "login", req.Login, "deviceID", req.Device)
+		slog.WarnContext(ctx, "User input incorrect password", "login", req.Login, "sessionID", sessionID)
 		return resp, errors.New("Incorrect login or password")
 	}
 
@@ -213,13 +230,14 @@ func (s *UsersService) Auth(ctx context.Context, req *pb.AuthRequest) (*pb.AuthR
 
 	resp.UserName = userName
 	resp.UserId = int64(id)
+	resp.SessionID = sessionID
 
-	if err := s.cacheStorage.SetSession(ctx, req.Device, key, id); err != nil {
-		slog.ErrorContext(ctx, "Set session", "deviceID", req.Device, "userID", id)
+	if err := s.cacheStorage.SetSession(ctx, sessionID, key, id); err != nil {
+		slog.ErrorContext(ctx, "Set session", "sessionID", sessionID, "userID", id)
 		return resp, err
 	}
 
-	slog.InfoContext(ctx, "Success auth user", "deviceID", req.Device, "error", err)
+	slog.InfoContext(ctx, "Success auth user", "sessionID", sessionID, "error", err)
 
 	return resp, nil
 }

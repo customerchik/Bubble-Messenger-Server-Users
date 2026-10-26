@@ -126,13 +126,14 @@ func (x *TLSResponse) GetServerPublicKey() string {
 }
 
 type RegisterRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Login         string                 `protobuf:"bytes,1,opt,name=login,proto3" json:"login,omitempty"`
-	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Password      string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
-	Device        string                 `protobuf:"bytes,4,opt,name=device,proto3" json:"device,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Login          string                 `protobuf:"bytes,1,opt,name=login,proto3" json:"login,omitempty"`
+	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Password       string                 `protobuf:"bytes,3,opt,name=password,proto3" json:"password,omitempty"`
+	Device         string                 `protobuf:"bytes,4,opt,name=device,proto3" json:"device,omitempty"`
+	NeedDecryption bool                   `protobuf:"varint,5,opt,name=need_decryption,json=needDecryption,proto3" json:"need_decryption,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *RegisterRequest) Reset() {
@@ -191,6 +192,13 @@ func (x *RegisterRequest) GetDevice() string {
 		return x.Device
 	}
 	return ""
+}
+
+func (x *RegisterRequest) GetNeedDecryption() bool {
+	if x != nil {
+		return x.NeedDecryption
+	}
+	return false
 }
 
 type RegisterResponse struct {
@@ -414,12 +422,13 @@ func (x *GetUserAvatarPathResponse) GetStoragePath() string {
 }
 
 type AuthRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Login         string                 `protobuf:"bytes,1,opt,name=login,proto3" json:"login,omitempty"`
-	Password      string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
-	Device        string                 `protobuf:"bytes,3,opt,name=device,proto3" json:"device,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Login          string                 `protobuf:"bytes,1,opt,name=login,proto3" json:"login,omitempty"`
+	Password       string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	Device         string                 `protobuf:"bytes,3,opt,name=device,proto3" json:"device,omitempty"`
+	NeedDecryption bool                   `protobuf:"varint,4,opt,name=need_decryption,json=needDecryption,proto3" json:"need_decryption,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AuthRequest) Reset() {
@@ -473,11 +482,19 @@ func (x *AuthRequest) GetDevice() string {
 	return ""
 }
 
+func (x *AuthRequest) GetNeedDecryption() bool {
+	if x != nil {
+		return x.NeedDecryption
+	}
+	return false
+}
+
 type AuthResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	UserName      string                 `protobuf:"bytes,1,opt,name=user_name,json=userName,proto3" json:"user_name,omitempty"`
 	Key           string                 `protobuf:"bytes,2,opt,name=key,proto3" json:"key,omitempty"`
 	UserId        int64                  `protobuf:"varint,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	SessionID     string                 `protobuf:"bytes,4,opt,name=sessionID,proto3" json:"sessionID,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -531,6 +548,13 @@ func (x *AuthResponse) GetUserId() int64 {
 		return x.UserId
 	}
 	return 0
+}
+
+func (x *AuthResponse) GetSessionID() string {
+	if x != nil {
+		return x.SessionID
+	}
+	return ""
 }
 
 type GetAuthInfoRequest struct {
@@ -900,12 +924,13 @@ const file_users_proto_rawDesc = "" +
 	"\x11client_public_key\x18\x02 \x01(\tR\x0fclientPublicKey\x12#\n" +
 	"\ris_registring\x18\x03 \x01(\bR\fisRegistring\"9\n" +
 	"\vTLSResponse\x12*\n" +
-	"\x11server_public_key\x18\x01 \x01(\tR\x0fserverPublicKey\"o\n" +
+	"\x11server_public_key\x18\x01 \x01(\tR\x0fserverPublicKey\"\x98\x01\n" +
 	"\x0fRegisterRequest\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\bpassword\x18\x03 \x01(\tR\bpassword\x12\x16\n" +
-	"\x06device\x18\x04 \x01(\tR\x06device\"$\n" +
+	"\x06device\x18\x04 \x01(\tR\x06device\x12'\n" +
+	"\x0fneed_decryption\x18\x05 \x01(\bR\x0eneedDecryption\"$\n" +
 	"\x10RegisterResponse\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\"`\n" +
 	"\x18AddUserAvatarPathRequest\x12\x14\n" +
@@ -915,15 +940,17 @@ const file_users_proto_rawDesc = "" +
 	"\x18GetUserAvatarPathRequest\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\"=\n" +
 	"\x19GetUserAvatarPathResponse\x12 \n" +
-	"\vstoragePath\x18\x01 \x01(\tR\vstoragePath\"W\n" +
+	"\vstoragePath\x18\x01 \x01(\tR\vstoragePath\"\x80\x01\n" +
 	"\vAuthRequest\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12\x1a\n" +
 	"\bpassword\x18\x02 \x01(\tR\bpassword\x12\x16\n" +
-	"\x06device\x18\x03 \x01(\tR\x06device\"V\n" +
+	"\x06device\x18\x03 \x01(\tR\x06device\x12'\n" +
+	"\x0fneed_decryption\x18\x04 \x01(\bR\x0eneedDecryption\"t\n" +
 	"\fAuthResponse\x12\x1b\n" +
 	"\tuser_name\x18\x01 \x01(\tR\buserName\x12\x10\n" +
 	"\x03key\x18\x02 \x01(\tR\x03key\x12\x17\n" +
-	"\auser_id\x18\x03 \x01(\x03R\x06userId\"^\n" +
+	"\auser_id\x18\x03 \x01(\x03R\x06userId\x12\x1c\n" +
+	"\tsessionID\x18\x04 \x01(\tR\tsessionID\"^\n" +
 	"\x12GetAuthInfoRequest\x12\x16\n" +
 	"\x06device\x18\x01 \x01(\tR\x06device\x12\x14\n" +
 	"\x05login\x18\x02 \x01(\tR\x05login\x12\x1a\n" +

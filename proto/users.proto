@@ -19,6 +19,7 @@ message RegisterRequest {
   string name = 2;
   string password = 3;
   string device = 4;
+  bool need_decryption = 5;
 }
 
 message RegisterResponse {
@@ -44,12 +45,14 @@ message AuthRequest {
   string login = 1;
   string password = 2;
   string device = 3;
+  bool need_decryption = 4;
 }
 
 message AuthResponse {
   string user_name = 1;
   string key = 2;
   int64 user_id = 3;
+  string sessionID = 4;
 }
 
 message GetAuthInfoRequest {
