@@ -114,7 +114,7 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 func (s *UsersService) Register(ctx context.Context, req *pb.RegisterRequest) (*pb.RegisterResponse, error) {
 	resp := &pb.RegisterResponse{}
 
-	if req.NeedDecryption {
+	if req.Device != "" {
 		s.activeUsers.Lock()
 		defer s.activeUsers.Unlock()
 		info, ok := s.activeUsers.reg[req.Device]
@@ -171,8 +171,9 @@ func (s *UsersService) Register(ctx context.Context, req *pb.RegisterRequest) (*
 func (s *UsersService) Auth(ctx context.Context, req *pb.AuthRequest) (*pb.AuthResponse, error) {
 	resp := &pb.AuthResponse{}
 	key := ""
+	sessionID := ""
 
-	if req.NeedDecryption {
+	if req.Device != "" {
 		s.activeUsers.Lock()
 		defer s.activeUsers.Unlock()
 		info, ok := s.activeUsers.auth[req.Device]
@@ -194,13 +195,10 @@ func (s *UsersService) Auth(ctx context.Context, req *pb.AuthRequest) (*pb.AuthR
 			return nil, err
 		}
 
-		resp.Key = key
+		resp.AuthMaterial = &pb.AuthResponse_Key{Key: key}
 
 		delete(s.activeUsers.auth, req.Device)
-	}
 
-	sessionID := ""
-	if req.Device != "" {
 		sessionID = req.Device
 	} else {
 		uuid, err := uuid.NewRandom()
@@ -209,6 +207,8 @@ func (s *UsersService) Auth(ctx context.Context, req *pb.AuthRequest) (*pb.AuthR
 			return resp, err
 		}
 		sessionID = uuid.String()
+
+		resp.AuthMaterial = &pb.AuthResponse_SessionID{SessionID: sessionID}
 	}
 
 	currentPassword, err := s.SQLStorage.GetPassword(ctx, req.Login)
@@ -230,7 +230,6 @@ func (s *UsersService) Auth(ctx context.Context, req *pb.AuthRequest) (*pb.AuthR
 
 	resp.UserName = userName
 	resp.UserId = int64(id)
-	resp.SessionID = sessionID
 
 	if err := s.cacheStorage.SetSession(ctx, sessionID, key, id); err != nil {
 		slog.ErrorContext(ctx, "Set session", "sessionID", sessionID, "userID", id)
