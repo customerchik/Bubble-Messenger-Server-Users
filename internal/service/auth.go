@@ -149,7 +149,7 @@ func (s *UsersService) Register(ctx context.Context, req *pb.RegisterRequest) (*
 		}
 	}
 
-	if len(req.Password) <= 9 {
+	if len(req.Password) < 9 {
 		return resp, errors.New("Пароль меньше 9 символов")
 	}
 
