@@ -2,7 +2,11 @@ package service
 
 import (
 	"context"
+	"crypto/hkdf"
+	"crypto/mlkem"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -81,9 +85,23 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 		}
 	}
 
-	sharedSecret, serverPublicKey, err := ecdh.GenerateKeys(req.ClientPublicKey)
+	ECDHSharedSecret, ECDHServerPublicKey, err := ecdh.GenerateKeys(req.EcdhClientPublicKey)
 	if err != nil {
-		slog.WarnContext(ctx, "TLS: Generate key", "clientPublicKey", req.ClientPublicKey, "error", err)
+		slog.WarnContext(ctx, "TLS: Generate key", "ECDHClientPublicKey", req.EcdhClientPublicKey, "error", err)
+		return nil, err
+	}
+
+	ek, err := mlkem.NewEncapsulationKey1024(req.MlKemDecapsulationKey)
+	if err != nil {
+		slog.WarnContext(ctx, "TLS: Generate key", "MLKEMEncapsulationKey", req.MlKemDecapsulationKey, "error", err)
+		return nil, err
+	}
+	MLKEMSharedSecret, MLKEMChipherText := ek.Encapsulate()
+
+	sharedKeys := append(ECDHSharedSecret, MLKEMSharedSecret...)
+	key, err := hkdf.Key(sha256.New, sharedKeys, nil, "bubble-crypto-shared-key-mlkem-ecdh", 32)
+	if err != nil {
+		slog.WarnContext(ctx, "TLS: Generate key", "key", key, "error", err)
 		return nil, err
 	}
 
@@ -92,7 +110,7 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 			return nil, errors.New("Try registering in 3 minutes")
 		}
 		s.activeUsers.reg[req.Id] = info{
-			key:       sharedSecret,
+			key:       fmt.Sprintf("%x", key),
 			expiresAt: time.Now(),
 		}
 	} else {
@@ -100,13 +118,14 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 			return nil, errors.New("Please try logging in 3 minutes")
 		}
 		s.activeUsers.auth[req.Id] = info{
-			key:       sharedSecret,
+			key:       fmt.Sprintf("%x", key),
 			expiresAt: time.Now(),
 		}
 	}
 
 	resp := &pb.TLSResponse{
-		ServerPublicKey: serverPublicKey,
+		EcdhServerPublicKey: ECDHServerPublicKey,
+		MlKemChipherText:    MLKEMChipherText,
 	}
 	return resp, nil
 }

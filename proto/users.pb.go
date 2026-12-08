@@ -22,12 +22,13 @@ const (
 )
 
 type TLSRequest struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	Id              string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	ClientPublicKey string                 `protobuf:"bytes,2,opt,name=client_public_key,json=clientPublicKey,proto3" json:"client_public_key,omitempty"`
-	IsRegistring    bool                   `protobuf:"varint,3,opt,name=is_registring,json=isRegistring,proto3" json:"is_registring,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Id                    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	EcdhClientPublicKey   []byte                 `protobuf:"bytes,2,opt,name=ecdh_client_public_key,json=ecdhClientPublicKey,proto3" json:"ecdh_client_public_key,omitempty"`
+	MlKemDecapsulationKey []byte                 `protobuf:"bytes,3,opt,name=ml_kem_decapsulation_key,json=mlKemDecapsulationKey,proto3" json:"ml_kem_decapsulation_key,omitempty"`
+	IsRegistring          bool                   `protobuf:"varint,4,opt,name=is_registring,json=isRegistring,proto3" json:"is_registring,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *TLSRequest) Reset() {
@@ -67,11 +68,18 @@ func (x *TLSRequest) GetId() string {
 	return ""
 }
 
-func (x *TLSRequest) GetClientPublicKey() string {
+func (x *TLSRequest) GetEcdhClientPublicKey() []byte {
 	if x != nil {
-		return x.ClientPublicKey
+		return x.EcdhClientPublicKey
 	}
-	return ""
+	return nil
+}
+
+func (x *TLSRequest) GetMlKemDecapsulationKey() []byte {
+	if x != nil {
+		return x.MlKemDecapsulationKey
+	}
+	return nil
 }
 
 func (x *TLSRequest) GetIsRegistring() bool {
@@ -82,10 +90,11 @@ func (x *TLSRequest) GetIsRegistring() bool {
 }
 
 type TLSResponse struct {
-	state           protoimpl.MessageState `protogen:"open.v1"`
-	ServerPublicKey string                 `protobuf:"bytes,1,opt,name=server_public_key,json=serverPublicKey,proto3" json:"server_public_key,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	state               protoimpl.MessageState `protogen:"open.v1"`
+	EcdhServerPublicKey []byte                 `protobuf:"bytes,1,opt,name=ecdh_server_public_key,json=ecdhServerPublicKey,proto3" json:"ecdh_server_public_key,omitempty"`
+	MlKemChipherText    []byte                 `protobuf:"bytes,2,opt,name=ml_kem_chipher_text,json=mlKemChipherText,proto3" json:"ml_kem_chipher_text,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *TLSResponse) Reset() {
@@ -118,11 +127,18 @@ func (*TLSResponse) Descriptor() ([]byte, []int) {
 	return file_users_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *TLSResponse) GetServerPublicKey() string {
+func (x *TLSResponse) GetEcdhServerPublicKey() []byte {
 	if x != nil {
-		return x.ServerPublicKey
+		return x.EcdhServerPublicKey
 	}
-	return ""
+	return nil
+}
+
+func (x *TLSResponse) GetMlKemChipherText() []byte {
+	if x != nil {
+		return x.MlKemChipherText
+	}
+	return nil
 }
 
 type RegisterRequest struct {
@@ -931,14 +947,16 @@ var File_users_proto protoreflect.FileDescriptor
 
 const file_users_proto_rawDesc = "" +
 	"\n" +
-	"\vusers.proto\x12\x05users\"m\n" +
+	"\vusers.proto\x12\x05users\"\xaf\x01\n" +
 	"\n" +
 	"TLSRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12*\n" +
-	"\x11client_public_key\x18\x02 \x01(\tR\x0fclientPublicKey\x12#\n" +
-	"\ris_registring\x18\x03 \x01(\bR\fisRegistring\"9\n" +
-	"\vTLSResponse\x12*\n" +
-	"\x11server_public_key\x18\x01 \x01(\tR\x0fserverPublicKey\"o\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
+	"\x16ecdh_client_public_key\x18\x02 \x01(\fR\x13ecdhClientPublicKey\x127\n" +
+	"\x18ml_kem_decapsulation_key\x18\x03 \x01(\fR\x15mlKemDecapsulationKey\x12#\n" +
+	"\ris_registring\x18\x04 \x01(\bR\fisRegistring\"q\n" +
+	"\vTLSResponse\x123\n" +
+	"\x16ecdh_server_public_key\x18\x01 \x01(\fR\x13ecdhServerPublicKey\x12-\n" +
+	"\x13ml_kem_chipher_text\x18\x02 \x01(\fR\x10mlKemChipherText\"o\n" +
 	"\x0fRegisterRequest\x12\x14\n" +
 	"\x05login\x18\x01 \x01(\tR\x05login\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +

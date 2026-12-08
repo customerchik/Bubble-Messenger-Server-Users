@@ -48,9 +48,10 @@ func TestTLS(t *testing.T) {
 		svc.activeUsers.Unlock()
 
 		req := &pb.TLSRequest{
-			Id:              "device-1",
-			ClientPublicKey: "invalid-key", // ecdh упадёт раньше проверки
-			IsRegistring:    true,
+			Id:                    "device-1",
+			EcdhClientPublicKey:   []byte("invalid-key"), // ecdh упадёт раньше проверки
+			MlKemDecapsulationKey: []byte("invalid-key"),
+			IsRegistring:          true,
 		}
 
 		_, err := svc.TLS(ctx, req)
@@ -69,9 +70,10 @@ func TestTLS(t *testing.T) {
 		svc.activeUsers.Unlock()
 
 		req := &pb.TLSRequest{
-			Id:              "device-2",
-			ClientPublicKey: "invalid-key",
-			IsRegistring:    false,
+			Id:                    "device-2",
+			EcdhClientPublicKey:   []byte("invalid-key"),
+			MlKemDecapsulationKey: []byte("invalid-key"),
+			IsRegistring:          false,
 		}
 
 		_, err := svc.TLS(ctx, req)
@@ -91,9 +93,10 @@ func TestTLS(t *testing.T) {
 		svc.activeUsers.Unlock()
 
 		req := &pb.TLSRequest{
-			Id:              "new-device",
-			ClientPublicKey: "invalid-key",
-			IsRegistring:    true,
+			Id:                    "new-device",
+			EcdhClientPublicKey:   []byte("invalid-key"),
+			MlKemDecapsulationKey: []byte("invalid-key"),
+			IsRegistring:          true,
 		}
 
 		_, err := svc.TLS(ctx, req)
@@ -113,9 +116,10 @@ func TestTLS(t *testing.T) {
 		svc.activeUsers.Unlock()
 
 		req := &pb.TLSRequest{
-			Id:              "new-device",
-			ClientPublicKey: "invalid-key",
-			IsRegistring:    false,
+			Id:                    "new-device",
+			EcdhClientPublicKey:   []byte("invalid-key"),
+			MlKemDecapsulationKey: []byte("invalid-key"),
+			IsRegistring:          false,
 		}
 
 		_, err := svc.TLS(ctx, req)

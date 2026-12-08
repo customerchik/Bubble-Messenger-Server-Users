@@ -1,13 +1,10 @@
 package ecdh
 
 import (
+	"bytes"
 	"crypto/ecdh"
-	"crypto/hkdf"
 	"crypto/rand"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
-	"errors"
 	"testing"
 )
 
@@ -19,25 +16,18 @@ func TestGenerateKeys(t *testing.T) {
 		}
 
 		clientPubKeyBytes := clientPrivateKey.PublicKey().Bytes()
-		clientPubKeyB64 := base64.RawURLEncoding.EncodeToString(clientPubKeyBytes)
 
 		// 2. Вызываем тестируемую функцию
-		sharedSecretHex, serverPubKeyB64, err := GenerateKeys(clientPubKeyB64)
+		sharedSecret, serverPubKeyBytes, err := GenerateKeys(clientPubKeyBytes)
 		if err != nil {
 			t.Fatalf("GenerateKeys returned error: %v", err)
 		}
 
-		if sharedSecretHex == "" {
+		if len(sharedSecret) == 0 {
 			t.Fatal("shared secret is empty")
 		}
-		if serverPubKeyB64 == "" {
+		if len(serverPubKeyBytes) == 0 {
 			t.Fatal("server public key is empty")
-		}
-
-		// 3. Декодируем публичный ключ сервера
-		serverPubKeyBytes, err := base64.RawURLEncoding.DecodeString(serverPubKeyB64)
-		if err != nil {
-			t.Fatalf("invalid server public key encoding: %v", err)
 		}
 
 		serverPublicKey, err := ecdh.P256().NewPublicKey(serverPubKeyBytes)
@@ -51,32 +41,14 @@ func TestGenerateKeys(t *testing.T) {
 			t.Fatalf("client ECDH failed: %v", err)
 		}
 
-		clientSharedSecret, err = hkdf.Key(sha256.New, clientSharedSecret, nil, "crypto bubble", 32)
-		if err != nil {
-			t.Errorf("shared secret failed convert to key")
-		}
-
-		expectedHex := hex.EncodeToString(clientSharedSecret)
-
 		// 5. Сравниваем
-		if sharedSecretHex != expectedHex {
-			t.Errorf("shared secrets do not match\nwant: %s\ngot:  %s", expectedHex, sharedSecretHex)
-		}
-	})
-
-	t.Run("invalidbase64", func(t *testing.T) {
-		_, _, err := GenerateKeys("это-не-base64!!!")
-		if err == nil {
-			t.Fatal("expected error for invalid base64")
-		}
-		if !errors.Is(err, errors.New("Invalid public key format")) && err.Error() != "Invalid public key format" {
-			t.Errorf("unexpected error: %v", err)
+		if !bytes.Equal(sharedSecret, clientSharedSecret) {
+			t.Errorf("shared secrets do not match\nwant: %s\ngot:  %s", hex.EncodeToString(clientSharedSecret), hex.EncodeToString(sharedSecret))
 		}
 	})
 
 	t.Run("invalid public key", func(t *testing.T) {
-		garbage := base64.RawURLEncoding.EncodeToString([]byte("not-a-valid-p256-public-key"))
-		_, _, err := GenerateKeys(garbage)
+		_, _, err := GenerateKeys([]byte("not-a-valid-p256-public-key"))
 		if err == nil {
 			t.Fatal("expected error for invalid public key")
 		}
@@ -86,7 +58,7 @@ func TestGenerateKeys(t *testing.T) {
 	})
 
 	t.Run("empty", func(t *testing.T) {
-		_, _, err := GenerateKeys("")
+		_, _, err := GenerateKeys([]byte{})
 		if err == nil {
 			t.Fatal("expected error for empty input")
 		}
