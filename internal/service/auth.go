@@ -91,12 +91,12 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 		return nil, err
 	}
 
-	ek, err := mlkem.NewEncapsulationKey1024(req.MlKemDecapsulationKey)
+	ek, err := mlkem.NewEncapsulationKey1024(req.MlKemClientPublicKey)
 	if err != nil {
-		slog.WarnContext(ctx, "TLS: Generate key", "MLKEMEncapsulationKey", req.MlKemDecapsulationKey, "error", err)
+		slog.WarnContext(ctx, "TLS: Generate key", "MLKEMPublicKey", req.MlKemClientPublicKey, "error", err)
 		return nil, err
 	}
-	MLKEMSharedSecret, MLKEMChipherText := ek.Encapsulate()
+	MLKEMSharedSecret, MLKEMCipherText := ek.Encapsulate()
 
 	sharedKeys := append(ECDHSharedSecret, MLKEMSharedSecret...)
 	key, err := hkdf.Key(sha256.New, sharedKeys, nil, "bubble-crypto-shared-key-mlkem-ecdh", 32)
@@ -125,7 +125,7 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 
 	resp := &pb.TLSResponse{
 		EcdhServerPublicKey: ECDHServerPublicKey,
-		MlKemChipherText:    MLKEMChipherText,
+		MlKemCipherText:     MLKEMCipherText,
 	}
 	return resp, nil
 }
