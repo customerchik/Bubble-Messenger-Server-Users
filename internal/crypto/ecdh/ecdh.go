@@ -2,7 +2,9 @@ package ecdh
 
 import (
 	"crypto/ecdh"
+	"crypto/hkdf"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -27,6 +29,11 @@ func GenerateKeys(clientPubKeyBytesWithGarbage string) (string, string, error) {
 	sharedSecret, err := serverPrivateKey.ECDH(clientPublicKey)
 	if err != nil {
 		return "", "", errors.New("Failed to compute secret")
+	}
+
+	sharedSecret, err = hkdf.Key(sha256.New, sharedSecret, nil, "crypto bubble", 32)
+	if err != nil {
+		return "", "", err
 	}
 
 	serverPublicKey := base64.RawURLEncoding.EncodeToString(serverPrivateKey.PublicKey().Bytes())

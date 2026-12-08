@@ -2,7 +2,9 @@ package ecdh
 
 import (
 	"crypto/ecdh"
+	"crypto/hkdf"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -47,6 +49,11 @@ func TestGenerateKeys(t *testing.T) {
 		clientSharedSecret, err := clientPrivateKey.ECDH(serverPublicKey)
 		if err != nil {
 			t.Fatalf("client ECDH failed: %v", err)
+		}
+
+		clientSharedSecret, err = hkdf.Key(sha256.New, clientSharedSecret, nil, "crypto bubble", 32)
+		if err != nil {
+			t.Errorf("shared secret failed convert to key")
 		}
 
 		expectedHex := hex.EncodeToString(clientSharedSecret)
