@@ -2,8 +2,6 @@ package service
 
 import (
 	"context"
-	"crypto/hkdf"
-	"crypto/sha256"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,9 +9,8 @@ import (
 	"time"
 
 	"users/internal/crypto/aes"
-	"users/internal/crypto/ecdh"
 	"users/internal/crypto/hash"
-	"users/internal/crypto/mlkem"
+	"users/internal/crypto/tls"
 
 	pb "users/proto"
 
@@ -86,22 +83,9 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 		}
 	}
 
-	ECDHSharedSecret, ECDHServerPublicKey, err := ecdh.GenerateKeys(req.EcdhClientPublicKey)
+	sharedKey, ECDHServerPublicKey, MLKEMCipherText, err := tls.ExchangeKeys(ctx, req.EcdhClientPublicKey, req.MlKemClientPublicKey)
 	if err != nil {
-		slog.WarnContext(ctx, "TLS: Generate key", "ECDHClientPublicKey", req.EcdhClientPublicKey, "error", err)
-		return nil, err
-	}
-
-	MLKEMSharedSecret, MLKEMCipherText, err := mlkem.GenerateKeyAndCipherText(ctx, req.MlKemClientPublicKey)
-	if err != nil {
-		slog.WarnContext(ctx, "TLS: Generate key", "MLKEMPublicKey", req.MlKemClientPublicKey, "error", err)
-		return nil, err
-	}
-
-	sharedKeys := append(ECDHSharedSecret, MLKEMSharedSecret...)
-	key, err := hkdf.Key(sha256.New, sharedKeys, nil, "bubble-crypto-shared-key-mlkem-ecdh", 32)
-	if err != nil {
-		slog.WarnContext(ctx, "TLS: Generate key", "key", key, "error", err)
+		slog.WarnContext(ctx, "TLS: failed to exchange keys", "error", err)
 		return nil, err
 	}
 
@@ -110,7 +94,7 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 			return nil, errors.New("Try registering in 3 minutes")
 		}
 		s.activeUsers.reg[req.Id] = info{
-			key:       fmt.Sprintf("%x", key),
+			key:       fmt.Sprintf("%x", sharedKey),
 			expiresAt: time.Now(),
 		}
 	} else {
@@ -118,7 +102,7 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 			return nil, errors.New("Please try logging in 3 minutes")
 		}
 		s.activeUsers.auth[req.Id] = info{
-			key:       fmt.Sprintf("%x", key),
+			key:       fmt.Sprintf("%x", sharedKey),
 			expiresAt: time.Now(),
 		}
 	}
