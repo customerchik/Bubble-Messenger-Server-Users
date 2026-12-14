@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"users/internal/crypto"
 	"users/internal/crypto/aes"
 	"users/internal/crypto/ecdh"
+	"users/internal/crypto/hash"
 	"users/internal/crypto/mlkem"
 
 	pb "users/proto"
@@ -172,7 +172,7 @@ func (s *UsersService) Register(ctx context.Context, req *pb.RegisterRequest) (*
 		return resp, errors.New("Пароль меньше 9 символов")
 	}
 
-	hashedPassword, err := crypto.HashString(req.Password, true)
+	hashedPassword, err := hash.HashString(req.Password, true)
 	if err != nil {
 		slog.WarnContext(ctx, "Hash error", "device", req.Device, "error", err)
 		return resp, err
@@ -236,7 +236,7 @@ func (s *UsersService) Auth(ctx context.Context, req *pb.AuthRequest) (*pb.AuthR
 		return resp, err
 	}
 
-	if !crypto.VerifyPassword(currentPassword, req.Password) {
+	if !hash.VerifyPassword(currentPassword, req.Password) {
 		slog.WarnContext(ctx, "User input incorrect password", "login", req.Login, "sessionID", sessionID)
 		return resp, errors.New("Incorrect login or password")
 	}
@@ -289,7 +289,7 @@ func (s *UsersService) GetAuthInfo(ctx context.Context, req *pb.GetAuthInfoReque
 		return resp, err
 	}
 
-	if !crypto.VerifyPassword(currentPassword, req.Password) {
+	if !hash.VerifyPassword(currentPassword, req.Password) {
 		slog.WarnContext(ctx, "User input incorrect password", "login", req.Login)
 		return resp, errors.New("Incorrect login or password")
 	}
