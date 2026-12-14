@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"users/internal/crypto"
+	"users/internal/crypto/aes"
 	"users/internal/crypto/ecdh"
 	"users/internal/crypto/mlkem"
 
@@ -146,13 +147,13 @@ func (s *UsersService) Register(ctx context.Context, req *pb.RegisterRequest) (*
 		key := info.key
 
 		var err error
-		req.Login, err = crypto.StringDecrypt(req.Login, key)
+		req.Login, err = aes.StringDecrypt(req.Login, key)
 		if err != nil {
 			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
 			return nil, err
 		}
 
-		req.Password, err = crypto.StringDecrypt(req.Password, key)
+		req.Password, err = aes.StringDecrypt(req.Password, key)
 		if err != nil {
 			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
 			return nil, err
@@ -160,7 +161,7 @@ func (s *UsersService) Register(ctx context.Context, req *pb.RegisterRequest) (*
 
 		resp.Key = key
 
-		req.Name, err = crypto.StringDecrypt(req.Name, key)
+		req.Name, err = aes.StringDecrypt(req.Name, key)
 		if err != nil {
 			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
 			return nil, err
@@ -202,12 +203,12 @@ func (s *UsersService) Auth(ctx context.Context, req *pb.AuthRequest) (*pb.AuthR
 
 		var err error
 		key = info.key
-		req.Login, err = crypto.StringDecrypt(req.Login, key)
+		req.Login, err = aes.StringDecrypt(req.Login, key)
 		if err != nil {
 			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
 			return nil, err
 		}
-		req.Password, err = crypto.StringDecrypt(req.Password, key)
+		req.Password, err = aes.StringDecrypt(req.Password, key)
 		if err != nil {
 			slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
 			return nil, err
@@ -270,13 +271,13 @@ func (s *UsersService) GetAuthInfo(ctx context.Context, req *pb.GetAuthInfoReque
 		Key: key,
 	}
 
-	req.Login, err = crypto.StringDecrypt(req.Login, key)
+	req.Login, err = aes.StringDecrypt(req.Login, key)
 	if err != nil {
 		slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
 		return nil, err
 	}
 
-	req.Password, err = crypto.StringDecrypt(req.Password, key)
+	req.Password, err = aes.StringDecrypt(req.Password, key)
 	if err != nil {
 		slog.WarnContext(ctx, "Decrypt error", "device", req.Device, "error", err)
 		return nil, err
