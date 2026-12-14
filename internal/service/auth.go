@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"crypto/hkdf"
-	"crypto/mlkem"
 	"crypto/sha256"
 	"errors"
 	"fmt"
@@ -13,6 +12,7 @@ import (
 
 	"users/internal/crypto"
 	"users/internal/crypto/ecdh"
+	"users/internal/crypto/mlkem"
 
 	pb "users/proto"
 
@@ -91,12 +91,11 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 		return nil, err
 	}
 
-	ek, err := mlkem.NewEncapsulationKey1024(req.MlKemClientPublicKey)
+	MLKEMSharedSecret, MLKEMCipherText, err := mlkem.GenerateKeyAndCipherText(ctx, req.MlKemClientPublicKey)
 	if err != nil {
 		slog.WarnContext(ctx, "TLS: Generate key", "MLKEMPublicKey", req.MlKemClientPublicKey, "error", err)
 		return nil, err
 	}
-	MLKEMSharedSecret, MLKEMCipherText := ek.Encapsulate()
 
 	sharedKeys := append(ECDHSharedSecret, MLKEMSharedSecret...)
 	key, err := hkdf.Key(sha256.New, sharedKeys, nil, "bubble-crypto-shared-key-mlkem-ecdh", 32)
