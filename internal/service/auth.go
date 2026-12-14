@@ -85,7 +85,7 @@ func (s *UsersService) TLS(ctx context.Context, req *pb.TLSRequest) (*pb.TLSResp
 
 	sharedKey, ECDHServerPublicKey, MLKEMCipherText, err := tls.ExchangeKeys(ctx, req.EcdhClientPublicKey, req.MlKemClientPublicKey)
 	if err != nil {
-		slog.WarnContext(ctx, "TLS: failed to exchange keys", "error", err)
+		slog.WarnContext(ctx, "TLS: failed to exchange keys", "ECDHClientPublicKey", req.EcdhClientPublicKey, "MLKEMCliuntPublicKey", req.MlKemClientPublicKey, "error", err)
 		return nil, err
 	}
 
