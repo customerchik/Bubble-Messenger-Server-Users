@@ -10,7 +10,7 @@ import (
 
 func TestGenerateKeys(t *testing.T) {
 	t.Run("success", func(t *testing.T) {
-		clientPrivateKey, err := ecdh.P256().GenerateKey(rand.Reader)
+		clientPrivateKey, err := ecdh.P384().GenerateKey(rand.Reader)
 		if err != nil {
 			t.Fatalf("failed to generate client key: %v", err)
 		}
@@ -30,7 +30,7 @@ func TestGenerateKeys(t *testing.T) {
 			t.Fatal("server public key is empty")
 		}
 
-		serverPublicKey, err := ecdh.P256().NewPublicKey(serverPubKeyBytes)
+		serverPublicKey, err := ecdh.P384().NewPublicKey(serverPubKeyBytes)
 		if err != nil {
 			t.Fatalf("invalid server public key: %v", err)
 		}
